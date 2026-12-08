@@ -1,0 +1,7 @@
+airplane
+oil_car
+food_car
+wheel
+followme
+airplane_logo
+charge_car

@@ -1,0 +1,21 @@
+# 数据 / 产物（体积大，仓库里不放）
+*.pt
+*.onnx
+*.exe
+模型onnx/
+_yolo_*/
+
+# 本机配置与个人清单（跑起来会自动生成）
+config.yaml
+config.json
+config.json.bak
+split_summary.csv
+图片变换脚本（19201080）/folders_*.txt
+
+# 第三方包与缓存
+检测模型转成yalm/yolov5_pkg/
+__pycache__/
+*.py[cod]
+
+# 工具运行产生的会话数据
+.workbuddy/

@@ -1,0 +1,39 @@
+# ============================================================
+# 标注工具脚本集合 —— Python 依赖清单
+# 用法：python -m pip install -r requirements.txt
+# 适用：Python 3.10 ~ 3.13（建议 3.12），Windows / Linux 均可
+# 生成方式：扫描本目录全部 .py 的 import（含内置 yolov5_pkg 7.0.14）
+# ============================================================
+
+# ---------- 基础数值与图像 ----------
+numpy
+pillow                  # import PIL：图片缩放、画框
+opencv-python           # import cv2：读写图、画框、可视化
+
+# ---------- 配置与工具 ----------
+PyYAML                  # import yaml：读 config.yaml
+tqdm                    # yolov5 进度条
+requests                # yolov5 下载预训练权重
+psutil                  # yolov5 自动探测 batch
+GitPython               # import git：yolov5 检查仓库版本
+
+# ---------- 数据处理与绘图 ----------
+pandas                  # yolov5 结果统计
+scipy                   # yolov5 指标计算
+matplotlib              # yolov5 绘图
+seaborn                 # yolov5 训练/评估图表
+
+# ---------- 深度学习引擎 ----------
+torch
+torchvision
+
+# ---------- 模型导出与推理 ----------
+onnx                    # 导出/检查 .onnx 结构
+onnxslim                # export_xanylabeling.py 精简 ONNX
+onnxruntime             # 6 个脚本的推理后端（预标/验收必用）
+ultralytics             # 仅 export_yolov8_onnx.py 需要
+
+# ---------- 兼容性锁定（必须） ----------
+# yolov5 依赖 pkg_resources，setuptools 81+ 已移除该模块，
+# 装新版会直接报 ModuleNotFoundError: No module named 'pkg_resources'
+setuptools<81

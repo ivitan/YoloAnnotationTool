@@ -1,0 +1,47 @@
+# X-AnyLabeling custom model config -- Sanxia apron object detection (near view, retrained)
+# Model: sanxia_near20261029.pt  ->  sanxia_near20261029.onnx
+#        (YOLOv5s, 7 classes, static 640x640, best/stripped weights, 2026-10-29)
+#
+# How to use: X-AnyLabeling -> AI icon (left sidebar) -> Load Custom Model -> pick this file.
+# model_path is resolved relative to this YAML file first, so keep the .onnx in the same folder.
+#
+# NOTE: keys below are intentionally ASCII-only. Both the legacy and the new
+#       config field names are provided so this file works across X-AnyLabeling versions:
+#         input_width/input_height + score_threshold/nms_threshold/confidence_threshold  (AnyLabeling-style)
+#         iou_threshold/conf_threshold + max_det                                          (X-AnyLabeling 2.x/3.x-style)
+#       The two sets are kept consistent (conf 0.25 / iou 0.45), so either loader behaves the same.
+
+type: yolov5
+name: sanxia-near-yolov5s-640-20261029
+provider: Ultralytics YOLOv5s
+display_name: Sanxia Apron Near (YOLOv5s 640)
+
+model_path: sanxia_near20261029.onnx
+
+# ---- input contract: MUST match the ONNX graph (static shape) ----
+input_width: 640
+input_height: 640
+
+# ---- thresholds ----
+confidence_threshold: 0.25
+score_threshold: 0.25
+nms_threshold: 0.45
+conf_threshold: 0.25
+iou_threshold: 0.45
+max_det: 300
+
+# ---- 7 classes, order MUST match training (index 0..6), see class_id.txt ----
+classes:
+  - airplane       # 0
+  - oil_car        # 1
+  - food_car       # 2
+  - wheel          # 3
+  - followme       # 4
+  - airplane_logo  # 5
+  - charge_car     # 6
+
+# ---- optional, uncomment to narrow detection scope ----
+# filter_classes:
+#   - airplane
+#   - charge_car
+# agnostic: True
