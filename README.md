@@ -50,6 +50,18 @@ python pipeline.py --step 4.1 --apply --yes            # 真正划分 train/test
 - **拉伸不改标注**：4:3 → 16:9 纯拉伸，YOLO 归一化坐标不变，txt 无需重算。
 - **先演练再执行**：4.1 默认只打印统计不动文件，确认后加 `--apply`；`--yes` 跳过逐目录确认。
 
+## 视频抽帧工具（exe）
+
+长视频按时间段切成帧序列，输出的目录结构可以直接接阶段 3（拉伸）/ 阶段 4（划分）/ 阶段 5（打包）。免安装，不需要 Python 环境。
+
+**[下载 VideoFrameExtractor.exe](https://github.com/ivitan/YoloAnnotationTool/releases/latest/download/VideoFrameExtractor.exe)** — 即「视频抽帧工具」，Windows 10/11 x64，63.8 MB
+
+```
+SHA256  daa7e5c83fbc4b1593f1eb066a4fd6241dcd33a698fc837d74916a18fe6eed58
+```
+
+GitHub 的附件文件名不支持中文（会被改成 `default.exe`），所以发布里叫 `VideoFrameExtractor.exe`，下载后改名成 `视频抽帧工具.exe` 放回工具目录，菜单里按 `V` 就能直接启动。
+
 ## 目录
 
 ```
@@ -65,7 +77,9 @@ requirements.txt               依赖清单
 
 ## 仓库里没有什么
 
-`*.pt`、`*.onnx`、`*.exe`、`config.yaml` 都不入库（见 `.gitignore`）。模型和抽帧工具的 exe 需要自己准备；配置从 `config.example.yaml` 复制一份改。
+`*.pt`、`*.onnx`、`config.yaml` 不入库（见 `.gitignore`）：模型权重需自备，配置从 `config.example.yaml` 复制一份改。
+
+`视频抽帧工具.exe` 体积 64MB，放在 [Releases](https://github.com/ivitan/YoloAnnotationTool/releases) 里下载，不进 git 历史。
 
 ## 文档
 
