@@ -161,8 +161,7 @@ SECTIONS = [
      ["model_onnx", "classes_file", "yaml_out", "conf", "iou", "json_out", "overwrite",
       "label_names"],
      "2.2 / 2.4 要处理哪些目录：见最上方「0. 数据目录」的 data_dirs\n"
-     "     classes_file：不同场景各有一份 class id txt，跑 2.4 时会列出附近几份让你选编号；\n"
-     "     留空则由脚本按这批标注的标签自动挑对得上的那份"),
+     "classes_file：不同场景各有一份 class id txt，跑 2.4 时会列出几份让你选编号；留空=按标注标签自动挑"),
     ("阶段3　拉伸 1920x1080（3.1 批量 / 3.2 单目录）",
      ["resize_root", "resize_auto", "resize_list", "resize_depth", "resize_dry",
       "resize_src", "resize_w", "resize_h", "resize_quality", "resize_workers"],
@@ -204,6 +203,36 @@ def ordered_keys(cfg):
 
 # ---------------------------------------------------------------- 配置读写
 
+def _config_broken(text, e):
+    """config.yaml 语法坏了：定位行号、备份、给出修法，然后退出。
+    宁可停下来，也不用默认值静默覆盖掉用户的配置。"""
+    lines = text.splitlines()
+    mark = getattr(e, "problem_mark", None)
+    ln = getattr(mark, "line", None)
+    print("\n[错误] config.yaml 读不了：YAML 语法有错（通常是手改时漏了个符号）")
+    if isinstance(ln, int) and 0 <= ln < len(lines):
+        for i in (ln - 1, ln):
+            if 0 <= i < len(lines):
+                tag = "出问题" if i == ln else "上一行"
+                print(f"        {tag} 第 {i + 1} 行：")
+                print(f"          {lines[i][:120]}")
+    msg = str(e).split("\n")[0].strip()
+    if msg:
+        print(f"        解析器说：{msg}")
+    print("\n        常见三种：")
+    print(r'          · 路径末尾多了反斜杠   "D:\data\x\"   改成   "D:\data\x"')
+    print(r'          · 字符串少了一半引号   "D:\data     改成   "D:\data"')
+    print("          · 多行说明忘了打 #    每行开头都要有 #")
+    bak = CONFIG + ".bad"
+    try:
+        shutil.copyfile(CONFIG, bak)
+        print(f"\n        原件已备份为 {os.path.basename(bak)}；改好 config.yaml 再跑即可")
+    except OSError:
+        pass
+    print("        或者删掉 config.yaml，下次启动用默认配置重新生成")
+    sys.exit(2)
+
+
 def load_cfg():
     cfg = dict(DEFAULTS)
     try:
@@ -216,8 +245,15 @@ def load_cfg():
     if os.path.isfile(CONFIG):
         with open(CONFIG, "r", encoding="utf-8") as f:
             text = f.read()
-        disk = yaml.safe_load(text) or {} if yaml else _mini_load(text)
-        real = _strip_comments(disk or {})
+        try:
+            disk = yaml.safe_load(text) if yaml else _mini_load(text)
+        except Exception as e:                 # 手改 YAML 出错时别再抛一大堆 traceback
+            _config_broken(text, e)
+        disk = disk or {}
+        if not isinstance(disk, dict):
+            print("[错误] config.yaml 顶层应该是「键: 值」的形式，现在不是，已忽略文件内容")
+            disk = {}
+        real = _strip_comments(disk)
         cfg.update(real)
         if set(real) != set(DEFAULTS):      # 配置项有增减 -> 补全回写
             print("[i] 配置项有变化，已自动补全并回写 config.yaml")
@@ -319,7 +355,10 @@ def save_cfg(cfg):
             continue
         lines += [bar, f"# {title}", bar]
         if note:
-            lines.append(f"#   → {note}")
+            head, *more = note.split("\n")      # note 可能是多行，每一行都得带 #，否则 YAML 会当内容解析
+            lines.append(f"#   → {head}")
+            for extra in more:
+                lines.append(f"#     {extra.strip()}" if extra.strip() else "#")
         for k in block:
             val = json.dumps(cfg[k], ensure_ascii=False)   # JSON 标量同时是合法 YAML 标量
             line = f"{k}: {val}"
@@ -338,8 +377,18 @@ def save_cfg(cfg):
                 line += f"  # {DESC[k]}"
             lines.append(line)
         lines.append("")
-    with open(CONFIG, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+    text = "\n".join(lines) + "\n"
+    try:                                   # 写盘前自检：宁可这次不写，也不产出读不回来的配置
+        import yaml as _yaml
+        _yaml.safe_load(text)
+    except ImportError:
+        pass
+    except Exception as e:
+        print("[错误] 这次生成的 config.yaml 不是合法 YAML，已放弃写盘（原文件保持不动）")
+        print("       " + str(e).split("\n")[0])
+        return
+    with open(CONFIG, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
     DISK_CFG.clear()
     DISK_CFG.update(copy.deepcopy(cfg))
 
@@ -413,7 +462,19 @@ def py(*args):
     return True
 
 
-def ask_val(label, cur):
+PATH_KEYS = {"model_pt", "model_onnx", "outdir_onnx", "yaml_out", "resize_root",
+             "resize_src", "pack_out", "classes_file", "zip_exe"}
+
+
+def trim_path(p):
+    """去掉末尾的 \\ 或 /（粘贴资源管理器路径时常带一个），根目录不动。"""
+    p = p.strip().strip('"').strip("'")
+    while len(p) > 3 and p[-1] in "\\/":
+        p = p[:-1]
+    return p
+
+
+def ask_val(label, cur, key=None):
     """交互输入一个值：回车=保持当前值；类型随当前值自动转换；输错不崩，重问。"""
     tip = f"（- = 清空）" if isinstance(cur, list) else ""
     while True:
@@ -436,6 +497,9 @@ def ask_val(label, cur):
             except ValueError:
                 print("    [i] 需要数字，请重新输入（回车=保持不变）")
                 continue
+        if key in PATH_KEYS and raw != trim_path(raw):
+            raw = trim_path(raw)
+            print(f"    [i] 已去掉末尾的斜杠 -> {raw}")
         return raw
 
 
@@ -444,7 +508,16 @@ def ask_dirs(cur):
                 f"[回车={'; '.join(cur) if cur else '未设置'}]: ").strip().strip('"')
     if not raw:
         return cur
-    return [d.strip() for d in raw.split(",") if d.strip()]
+    out = []
+    for d in raw.split(","):
+        d = d.strip()
+        if not d:
+            continue
+        if d != trim_path(d):
+            d = trim_path(d)
+            print(f"    [i] 已去掉末尾的斜杠 -> {d}")
+        out.append(d)
+    return out or cur
 
 
 def ask_class_file(cfg, cur):
@@ -1411,7 +1484,7 @@ def ask_task(cfg, tid):
                 items = [x.strip() for x in raw.split(",") if x.strip()]
                 cfg[key] = [int(float(x)) for x in items] if key == "imgsz_extra" else items
         else:
-            cfg[key] = ask_val(label, cur)
+            cfg[key] = ask_val(label, cur, key)
     saved = save_changed(cfg, before)
     if saved:
         print(f"  [i] 已存入 config.yaml：{', '.join(saved)}"
@@ -1459,7 +1532,8 @@ def show_cfg(cfg):
             if "data_dirs" not in block:
                 print(f"     当前 data_dirs = {cfg.get('data_dirs')}")
             for line in more:
-                print(line)
+                if line.strip():
+                    print(f"     {line.strip()}")
         dump(block)
     rest = [k for k in order if k not in listed]
     if rest:
@@ -1488,7 +1562,7 @@ def edit_cfg(cfg):
             items = [x.strip() for x in raw.split(",") if x.strip()]
             cfg[k] = [int(float(x)) for x in items] if k == "imgsz_extra" else items
     else:
-        cfg[k] = ask_val(k, cur)
+        cfg[k] = ask_val(k, cur, k)
     saved = save_changed(cfg, before)
     print(f"  已保存到 config.yaml：{', '.join(saved)}" if saved else "  没有改动")
     return cfg
