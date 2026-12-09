@@ -203,6 +203,63 @@ def ordered_keys(cfg):
 
 # ---------------------------------------------------------------- 配置读写
 
+_PATHY_KEYS = {"data_dirs", "model_pt", "model_onnx", "resize_root", "resize_src",
+               "pack_out", "classes_file", "yaml_out"}
+
+
+def _rebuild_path_line(line):
+    """把一行路径配置重新序列化成 JSON 风格（同时是合法 YAML），
+    顺手去掉路径末尾多余的反斜杠、把裸反斜杠正确转义。"""
+    m = re.match(r'^(\s*)([A-Za-z_]\w*)(\s*:\s*)(.*)$', line)
+    if not m:
+        return None
+    indent, key, colon, rest = m.groups()
+    cut = rest
+    for sep in ("  #", "\t#"):
+        i = cut.rfind(sep)
+        if i > 0:
+            cut = cut[:i]
+    cut = cut.strip()
+    if key == "data_dirs":
+        inner = cut[1:] if cut.startswith("[") else cut
+        inner = inner[:-1] if inner.endswith("]") else inner
+        parts = re.findall(r'"([^"]*)"', inner) or inner.split(",")
+        vals = []
+        for p in parts:
+            p = trim_path(p.strip().strip("'\" ").replace("\\\\", "\\"))
+            if p:
+                vals.append(p)
+        val = json.dumps(vals, ensure_ascii=False)
+    else:
+        v = cut.replace('\\"', '"').strip('"').strip("'")
+        val = json.dumps(trim_path(v), ensure_ascii=False)
+    return f"{indent}{key}: {val}"
+
+
+def repair_cfg_text(text):
+    """尽量修好手改 config.yaml 最常见的两类坏法：
+       ① 路径里反斜杠写错（单反斜杠 / 末尾多一个把收尾引号吃掉）
+       ② 多行说明忘了打 #
+    返回 (修好的文本, 改动说明列表)；没把握修就返回 (None, [])。"""
+    out, notes = [], []
+    for ln in text.splitlines():
+        s = ln
+        m = re.match(r'^(\s*)([A-Za-z_]\w*)\s*:', s)
+        if m and m.group(2) in _PATHY_KEYS:
+            new = _rebuild_path_line(s)
+            if new and new != s:
+                notes.append(f"第 {len(out) + 1} 行 {m.group(2)}：路径里的反斜杠")
+                s = new
+        elif (not m and s[:1] in (" ", "\t") and s.strip()
+              and not s.lstrip().startswith(("#", "-"))):
+            notes.append(f"第 {len(out) + 1} 行 说明行补上 #")
+            s = "#" + s
+        out.append(s)
+    if not notes:
+        return None, []
+    return "\n".join(out) + "\n", notes
+
+
 def _config_broken(text, e):
     """config.yaml 语法坏了：定位行号、备份、给出修法，然后退出。
     宁可停下来，也不用默认值静默覆盖掉用户的配置。"""
@@ -248,7 +305,26 @@ def load_cfg():
         try:
             disk = yaml.safe_load(text) if yaml else _mini_load(text)
         except Exception as e:                 # 手改 YAML 出错时别再抛一大堆 traceback
-            _config_broken(text, e)
+            disk = None
+            fixed, notes = repair_cfg_text(text)
+            if fixed:
+                try:
+                    disk = yaml.safe_load(fixed) if yaml else _mini_load(fixed)
+                except Exception:
+                    disk = None
+            if isinstance(disk, dict) and disk:
+                print("[i] config.yaml 有语法问题，已自动修好：")
+                for n in notes[:6]:
+                    print(f"      · {n}")
+                try:
+                    shutil.copyfile(CONFIG, CONFIG + ".bad")
+                except OSError:
+                    pass
+                with open(CONFIG, "w", encoding="utf-8", newline="\n") as f:
+                    f.write(fixed)
+                print(f"      原件备份为 {os.path.basename(CONFIG)}.bad，已按修好的内容继续")
+            else:
+                _config_broken(text, e)
         disk = disk or {}
         if not isinstance(disk, dict):
             print("[错误] config.yaml 顶层应该是「键: 值」的形式，现在不是，已忽略文件内容")
