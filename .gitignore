@@ -19,3 +19,4 @@ __pycache__/
 
 # 工具运行产生的会话数据
 .workbuddy/
+config.yaml.*
