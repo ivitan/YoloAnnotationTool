@@ -26,7 +26,7 @@ exporter: "legacy"  # 1.1｜legacy=TorchScript（X-AnyLabeling 适配）/ dynamo
 #   → 2.2 / 2.4 要处理哪些目录：见最上方「0. 数据目录」的 data_dirs
 #     classes_file：不同场景各有一份 class id txt，跑 2.4 时会列出几份让你选编号；留空=按标注标签自动挑
 model_onnx: ""  # 2.x｜ONNX 模型路径（1.1/2.3 导出成功后会自动指向产物）
-classes_file: ""  # 2.1/2.4｜类别清单 txt（每行一个类名，顺序即 id）；可分场景各存一份，留空=按标注标签自动挑
+classes_file: ""  # 2.1/2.4｜类别清单 txt（每行一个类名，顺序即 id）；2.1 留空=用 onnx 内嵌 names，2.4 留空=按标注标签自动挑
 yaml_out: ""  # 2.1｜yaml 输出目录；留空=与 onnx 同目录
 conf: 0.25  # 2.x｜置信度阈值，宁多勿漏可降到 0.15
 iou: 0.45  # 2.x｜NMS IoU 阈值

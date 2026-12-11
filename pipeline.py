@@ -69,7 +69,7 @@ DESC = {
     "exporter":        "1.1｜legacy=TorchScript（X-AnyLabeling 适配）/ dynamo=torch2 新导出器",
     # 2 预标流程
     "model_onnx":      "2.x｜ONNX 模型路径（1.1/2.3 导出成功后会自动指向产物）",
-    "classes_file":    "2.1/2.4｜类别清单 txt（每行一个类名，顺序即 id）；可分场景各存一份，留空=按标注标签自动挑",
+    "classes_file":    "2.1/2.4｜类别清单 txt（每行一个类名，顺序即 id）；2.1 留空=用 onnx 内嵌 names，2.4 留空=按标注标签自动挑",
     "yaml_out":        "2.1｜yaml 输出目录；留空=与 onnx 同目录",
     "conf":            "2.x｜置信度阈值，宁多勿漏可降到 0.15",
     "iou":             "2.x｜NMS IoU 阈值",
