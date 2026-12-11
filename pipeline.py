@@ -860,6 +860,9 @@ def scan_class_txt(cfg, roots=None):
     if cf:
         dirs.append(os.path.dirname(abspath(cf)))
     dirs.append(HERE)
+    mo = (cfg.get("model_onnx") or "").strip()      # 模型目录：一套模型配一份 <模型名>_id.txt
+    if mo:
+        dirs.append(os.path.dirname(abspath(mo)))
     for d in (cfg.get("data_dirs") or []):
         p = abspath(d)
         if p:
@@ -887,6 +890,17 @@ def scan_class_txt(cfg, roots=None):
             if lines:
                 out.append((p, lines))
     return out
+
+
+def _model_names(cfg):
+    """当前模型目录里的配套类别表 <onnx名>_id.txt（2.1 生成 yaml 时一并产出）。"""
+    mo = (cfg.get("model_onnx") or "").strip()
+    if not mo:
+        return None, []
+    p = os.path.splitext(abspath(mo))[0] + "_id.txt"
+    if os.path.isfile(p):
+        return p, _load_class_lines(p)
+    return None, []
 
 
 def match_class_txt(cands, labels):
@@ -939,6 +953,16 @@ def _resolve_names(cfg, labels, roots):
                  if s[3] != names and s[3][:len(names)] != names]   # 顺序不同/中间插了别的类
         if clash:
             return None, "", cands, set(), "conflict"
+        mp, mnames = _model_names(cfg)          # 当前模型自带的配套类别表
+        if mp and [str(x) for x in mnames] != [str(x) for x in names]:
+            print(f"[提示] 自动选中的是 {os.path.basename(p)}，"
+                  f"但当前模型的配套类别表是 {os.path.basename(mp)}：")
+            print("       模型：" + "，".join(f"{i}={n}" for i, n in enumerate(mnames[:8]))
+                  + (" ..." if len(mnames) > 8 else ""))
+            print("       选中：" + "，".join(f"{i}={n}" for i, n in enumerate(names[:8]))
+                  + (" ..." if len(names) > 8 else ""))
+            print("       这批标注如果是为该模型做的，就该用模型这份：")
+            print(f'       python pipeline.py --step 2.4 --classes-file "{mp}"')
         return ({n: i for i, n in enumerate(names)},
                 os.path.basename(p) + "（自动匹配）", cands, set(), "")
     return None, "", cands, want, "none"

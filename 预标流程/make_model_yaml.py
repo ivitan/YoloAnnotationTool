@@ -140,8 +140,15 @@ def main():
     with open(yaml_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
+    # 配套类别表：跟着模型走（一套模型 = onnx + yaml + id.txt），
+    # 换模型不会拿错；2.4 转 txt 时脚本会扫模型目录，自动认这一份
+    id_path = os.path.join(out_dir, stem + "_id.txt")
+    with open(id_path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(classes) + "\n")
+
     print("\n===== 生成完成 =====")
     print(f"yaml : {yaml_path}")
+    print(f"类别 : {id_path}（与模型配套，2.4 转 txt 时会自动认这份）")
     print("使用 : X-AnyLabeling -> AI -> 加载自定义模型 -> 选择该 yaml")
 
 
